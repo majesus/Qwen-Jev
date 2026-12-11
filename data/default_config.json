@@ -1,0 +1,59 @@
+{
+  "text_columns": [
+    "title",
+    "abstract"
+  ],
+  "questions": [
+    {
+      "id": "q_decision",
+      "name": "Decisión de cribado",
+      "type": "choice",
+      "instructions": "Decida si el estudio debe incluirse en una revisión sistemática sobre la eficacia de intervenciones de ejercicio físico para la depresión en adultos.",
+      "options": [
+        {
+          "label": "Incluir",
+          "description": "Estudio de intervención con ejercicio físico (aeróbico, fuerza, yoga, caminar, entrenamiento) en adultos con depresión, con grupo de comparación."
+        },
+        {
+          "label": "Excluir",
+          "description": "Estudio sin ejercicio, sin depresión, con niños o adolescentes, o sin intervención: observacional, farmacológico, dieta, comentario, microbioma."
+        },
+        {
+          "label": "Revisar",
+          "description": "Información insuficiente o ambigua: requiere lectura del texto completo."
+        }
+      ]
+    },
+    {
+      "id": "q_rct",
+      "name": "¿Ensayo controlado aleatorizado?",
+      "type": "noul",
+      "instructions": "¿El diseño del estudio es un ensayo controlado aleatorizado?",
+      "true_label": "Sí",
+      "false_label": "No",
+      "true_criterion": "Ensayo controlado aleatorizado: participantes aleatorizados o asignados aleatoriamente a grupos.",
+      "false_criterion": "No aleatorizado: cohorte, transversal, cualitativo, entrevistas, serie de casos, revisión, metaanálisis, comentario, cuasiexperimental.",
+      "threshold": 0.5
+    },
+    {
+      "id": "q_relevancia",
+      "name": "Relevancia temática",
+      "type": "score",
+      "instructions": "Valore la relevancia del estudio para una revisión sobre ejercicio físico y depresión.",
+      "levels": [
+        {
+          "label": "Baja",
+          "description": "El estudio no guarda relación con ejercicio físico ni con depresión."
+        },
+        {
+          "label": "Media",
+          "description": "El estudio trata uno de los dos temas o los aborda de forma tangencial."
+        },
+        {
+          "label": "Alta",
+          "description": "Ejercicio físico (entrenamiento, caminar, yoga, baile) evaluado directamente sobre depresión o síntomas depresivos en adultos."
+        }
+      ]
+    }
+  ]
+}

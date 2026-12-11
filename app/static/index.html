@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qwen-Jev Screening</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">QJ</span><div><strong>Qwen-Jev Screening</strong><small>Clasificación de registros con el Decision Model</small></div></div>
+  <nav class="steps" id="steps">
+    <button data-step="1"><i>1</i>Datos</button>
+    <button data-step="2"><i>2</i>Criterios</button>
+    <button data-step="3"><i>3</i>Resultados</button>
+  </nav>
+  <button class="ghost" id="btnEngine"><span class="dot" id="engineDot"></span><span id="engineLabel">Motor: demo</span> ⚙</button>
+</header>
+
+<main>
+<!-- PASO 1 -->
+<section id="step1" class="panel">
+  <h1>1 · Cargue su dataset</h1>
+  <p class="lead">Suba un archivo CSV o XLSX con un registro por fila, o pruebe con el dataset de ejemplo.</p>
+  <div class="drop" id="drop">
+    <p><strong>Arrastre aquí su archivo</strong> o</p>
+    <div class="row center"><label class="btn primary">Seleccionar archivo<input type="file" id="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm" hidden></label>
+    <button class="btn" id="btnSample">Usar dataset de ejemplo</button></div>
+    <small>Máximo 20 000 filas · la primera fila debe contener los encabezados</small>
+  </div>
+  <div id="dataInfo" hidden>
+    <div class="card">
+      <div class="row between"><div><strong id="dsName"></strong> <span class="pill" id="dsCount"></span></div></div>
+      <h3>¿Qué columnas debe leer el modelo?</h3>
+      <p class="hint">Se concatenan como texto de cada registro (por ejemplo, título y resumen).</p>
+      <div id="colChips" class="chips"></div>
+      <h3>Vista previa</h3>
+      <div class="tablewrap"><table id="preview"></table></div>
+    </div>
+    <div class="row end"><button class="btn primary" data-goto="2">Continuar a criterios →</button></div>
+  </div>
+</section>
+
+<!-- PASO 2 -->
+<section id="step2" class="panel" hidden>
+  <div class="row between">
+    <div><h1>2 · Preguntas y criterios</h1><p class="lead">Cada pregunta se aplica a todas las filas. Edite los textos directamente: se guardan de forma automática en este navegador.</p></div>
+    <div class="row">
+      <button class="btn" id="btnImportCfg">Importar</button>
+      <button class="btn" id="btnExportCfg">Exportar</button>
+      <button class="btn" id="btnResetCfg">Restablecer</button>
+      <input type="file" id="cfgFile" accept=".json" hidden>
+    </div>
+  </div>
+  <div id="questions"></div>
+  <div class="row">
+    <button class="btn" data-add="choice">+ Elección entre opciones</button>
+    <button class="btn" data-add="noul">+ Sí / No</button>
+    <button class="btn" data-add="score">+ Escala ordenada</button>
+  </div>
+  <div class="row end sticky"><button class="btn" data-goto="1">← Datos</button><button class="btn primary" id="btnRun">Clasificar dataset ▶</button></div>
+</section>
+
+<!-- PASO 3 -->
+<section id="step3" class="panel" hidden>
+  <div class="row between">
+    <div><h1>3 · Resultados</h1><p class="lead" id="runInfo"></p></div>
+    <div class="row">
+      <button class="btn" id="btnCancel" hidden>Detener</button>
+      <a class="btn" id="expCsv" href="#">Exportar CSV</a>
+      <a class="btn primary" id="expXlsx" href="#">Exportar XLSX</a>
+    </div>
+  </div>
+  <div class="progress" id="progressWrap"><div id="progressBar"></div><span id="progressTxt"></span></div>
+  <div id="summary" class="summary"></div>
+  <div class="row filters">
+    <input type="search" id="search" placeholder="Buscar en el texto…">
+    <select id="fQuestion"></select><select id="fLabel"><option value="">Todas las etiquetas</option></select>
+    <label class="check"><input type="checkbox" id="fLow"> Solo baja confianza (&lt; 60 %)</label>
+    <span class="pill" id="fCount"></span>
+  </div>
+  <div class="tablewrap tall"><table id="results"></table></div>
+</section>
+</main>
+
+<aside id="drawer" class="drawer" hidden>
+  <button class="close" id="drawerClose">✕</button><div id="drawerBody"></div>
+</aside>
+
+<dialog id="engineDlg">
+  <form method="dialog" class="dlg">
+    <h2>Motor de inferencia</h2>
+    <label>Tipo
+      <select id="engKind">
+        <option value="mock">Demo (sin GPU, heurística léxica)</option>
+        <option value="openai">API compatible con OpenAI (vLLM, Ollama, LM Studio…)</option>
+        <option value="local">Modelo local (Decision Model en este servidor)</option>
+      </select></label>
+    <div id="engOpenai" hidden>
+      <label>URL base <input id="engUrl" placeholder="http://localhost:8000/v1"></label>
+      <label>Modelo <input id="engModel" placeholder="nombre del modelo"></label>
+      <label>API key (opcional) <input id="engKey" type="password" autocomplete="off"></label>
+      <p class="hint">Este modo no usa la cabeza de decisión del modelo: las probabilidades son autoinformadas por el LLM.</p>
+    </div>
+    <div id="engLocal" hidden>
+      <label>Carpeta del modelo <input id="engDir" placeholder="qwen4-decision"></label>
+      <p class="hint">Requiere GPU de gran memoria y el cargador oficial descargado con <code>hf download</code>.</p>
+    </div>
+    <label>Peticiones en paralelo (solo API) <input id="engWorkers" type="number" min="1" max="16" value="4"></label>
+    <p id="engStatus" class="hint"></p>
+    <div class="row end"><button type="button" class="btn" id="engTest">Probar conexión</button><button class="btn primary" value="ok">Guardar</button></div>
+  </form>
+</dialog>
+<div id="toast" class="toast" hidden></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
