@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Qwen-Jev Screening</title>
-<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="static/style.css">
 </head>
 <body>
 <header class="top">
@@ -17,6 +17,7 @@
   <button class="ghost" id="btnEngine"><span class="dot" id="engineDot"></span><span id="engineLabel">Motor: demo</span> ⚙</button>
 </header>
 
+<div class="banner" id="staticNote" hidden>Versión estática: todo se procesa en su navegador. El modelo local no está disponible; para usarlo, ejecute la aplicación con servidor (véase el README).</div>
 <main>
 <!-- PASO 1 -->
 <section id="step1" class="panel">
@@ -112,6 +113,7 @@
   </form>
 </dialog>
 <div id="toast" class="toast" hidden></div>
-<script src="/static/app.js"></script>
+<script src="static/static-backend.js"></script>
+<script src="static/app.js"></script>
 </body>
 </html>

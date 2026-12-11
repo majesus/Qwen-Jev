@@ -12,6 +12,17 @@ const S = {
 };
 
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3200); }
+let STATIC = false; // true cuando no hay servidor (GitHub Pages)
+const jsonPost = b => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
+const B = {
+  defaults: () => STATIC ? StaticBackend.defaults() : api("/api/defaults"),
+  sample: () => STATIC ? StaticBackend.sample() : api("/api/sample"),
+  async parse(file) { if (STATIC) return StaticBackend.parse(file); const fd = new FormData(); fd.append("file", file); return api("/api/parse", { method: "POST", body: fd }); },
+  testEngine: cfg => STATIC ? StaticBackend.testEngine(cfg) : api("/api/engine/test", jsonPost(cfg)),
+  async startJob(p) { return STATIC ? StaticBackend.startJob(p) : api("/api/jobs", jsonPost(p)); },
+  status: id => STATIC ? Promise.resolve(StaticBackend.status(id)) : api("/api/jobs/" + id),
+  cancel: id => STATIC ? StaticBackend.cancel(id) : api(`/api/jobs/${id}/cancel`, { method: "POST" }),
+};
 async function api(url, opts) {
   const r = await fetch(url, opts);
   if (!r.ok) { let d = r.statusText; try { d = (await r.json()).detail || d; } catch { } throw new Error(typeof d === "string" ? d : JSON.stringify(d)); }
@@ -55,12 +66,11 @@ function renderCols() {
   });
 }
 async function upload(file) {
-  const fd = new FormData(); fd.append("file", file);
-  try { setDataset(await api("/api/parse", { method: "POST", body: fd })); toast("Dataset cargado."); }
+  try { setDataset(await B.parse(file)); toast("Dataset cargado."); }
   catch (e) { toast("Error: " + e.message); }
 }
 $("#file").onchange = e => e.target.files[0] && upload(e.target.files[0]);
-$("#btnSample").onclick = async () => setDataset(await api("/api/sample"));
+$("#btnSample").onclick = async () => setDataset(await B.sample());
 const drop = $("#drop");
 ["dragover", "dragenter"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
 ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
@@ -148,23 +158,21 @@ function validate() {
 $("#btnRun").onclick = async () => {
   const err = validate(); if (err) return toast(err);
   try {
-    const { job_id } = await api("/api/jobs", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ columns: S.ds.columns, rows: S.ds.rows, text_columns: S.textCols, questions: S.questions, engine: engineCfg(), workers: S.engine.workers || 4 }),
-    });
+    const { job_id } = await B.startJob({ columns: S.ds.columns, rows: S.ds.rows, text_columns: S.textCols, questions: S.questions, engine: engineCfg(), workers: S.engine.workers || 4 });
     S.job = job_id; S.rows = S.ds.rows; S.results = []; S.runQs = structuredClone(S.questions);
-    $("#expCsv").href = `/api/jobs/${job_id}/export?format=csv`; $("#expXlsx").href = `/api/jobs/${job_id}/export?format=xlsx`;
+    if (STATIC) { $("#expCsv").href = $("#expXlsx").href = "#"; $("#expCsv").onclick = e => { e.preventDefault(); StaticBackend.exportFile(S.job, "csv"); }; $("#expXlsx").onclick = e => { e.preventDefault(); StaticBackend.exportFile(S.job, "xlsx"); }; }
+    else { $("#expCsv").onclick = $("#expXlsx").onclick = null; $("#expCsv").href = `/api/jobs/${job_id}/export?format=csv`; $("#expXlsx").href = `/api/jobs/${job_id}/export?format=xlsx`; }
     $("#btnCancel").hidden = false; $("#progressWrap").hidden = false;
     $("#runInfo").textContent = `Motor: ${$("#engineLabel").textContent.replace("Motor: ", "")} · ${S.rows.length} registros · ${S.runQs.length} preguntas`;
     go(3); poll();
   } catch (e) { toast(e.message); }
 };
-$("#btnCancel").onclick = () => api(`/api/jobs/${S.job}/cancel`, { method: "POST" });
+$("#btnCancel").onclick = () => B.cancel(S.job);
 function poll() {
   clearTimeout(S.timer);
   S.timer = setTimeout(async () => {
     try {
-      const st = await api("/api/jobs/" + S.job);
+      const st = await B.status(S.job);
       S.results = st.results;
       const pct = st.total ? Math.round(100 * st.done / st.total) : 0;
       $("#progressBar").style.width = pct + "%"; $("#progressTxt").textContent = `${st.done} / ${st.total}`;
@@ -263,7 +271,7 @@ $("#engKind").onchange = engineUi;
 function readEngineForm() { return { kind: $("#engKind").value, base_url: $("#engUrl").value.trim(), model: $("#engModel").value.trim(), api_key: $("#engKey").value, model_dir: $("#engDir").value.trim(), workers: +$("#engWorkers").value || 4 }; }
 $("#engTest").onclick = async () => {
   const st = $("#engStatus"); st.textContent = "Probando…";
-  const r = await api("/api/engine/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(readEngineForm()) });
+  const r = await B.testEngine(readEngineForm());
   st.textContent = r.ok ? "Conexión correcta." : "Error: " + r.detail;
 };
 $("#engineDlg").addEventListener("close", () => {
@@ -273,7 +281,14 @@ $("#engineDlg").addEventListener("close", () => {
 
 /* ---------- arranque ---------- */
 (async function init() {
-  S.defaults = await api("/api/defaults");
+  try { const r = await fetch("/api/defaults"); STATIC = !(r.ok && (r.headers.get("content-type") || "").includes("json")); } catch { STATIC = true; }
+  if (STATIC) {
+    document.body.classList.add("static");
+    $('#engKind option[value="local"]').remove();
+    if (S.engine.kind === "local") S.engine.kind = "mock";
+    $("#staticNote").hidden = false;
+  }
+  S.defaults = await B.defaults();
   const saved = JSON.parse(localStorage.getItem(LS.cfg) || "null");
   S.questions = saved?.questions?.length ? saved.questions : structuredClone(S.defaults.questions);
   renderQuestions(); refreshEngineBadge(); go(1);

@@ -14,6 +14,12 @@ uvicorn app.main:app --reload
 
 Abra <http://localhost:8000>, pulse **Usar dataset de ejemplo**, continúe a **Criterios** y pulse **Clasificar dataset**. Por defecto se utiliza el motor *demo*, una heurística léxica determinista pensada solo para probar la interfaz: **sus resultados no tienen valor clasificatorio**.
 
+## Versión estática en GitHub Pages
+
+La misma interfaz funciona **sin servidor**: la lectura de CSV/XLSX, el motor demo, las llamadas a la API y la exportación se ejecutan en el navegador. Limitaciones: el **modelo local no está disponible** y el endpoint OpenAI debe permitir CORS desde el dominio de Pages (en Ollama, `OLLAMA_ORIGINS=*`; en vLLM, `--allowed-origins`) y servirse por HTTPS. La clave de API quedaría visible en el navegador: no use claves con permisos amplios.
+
+Para publicarla, una vez fusionado en `main`, active **Settings → Pages → Source: GitHub Actions**; el flujo `.github/workflows/pages.yml` ejecuta las pruebas y despliega el sitio en `https://<usuario>.github.io/Qwen-Jev/`. Para probarla en local: `python -m http.server` sobre una carpeta que contenga `index.html`, `static/` y `data/` como los genera ese flujo.
+
 ## Flujo de uso
 
 1. **Datos.** Arrastre un CSV/TSV/XLSX (hasta 20 000 filas, primera fila con encabezados) o use el dataset de ejemplo (`data/sample_dataset.csv`, 24 registros). Seleccione qué columnas lee el modelo; se concatenan como `columna: valor`.
@@ -57,7 +63,8 @@ En el diálogo del motor elija **Modelo local** e indique `qwen4-decision`. El m
 app/engines.py     motores demo, local y OpenAI
 app/tabular.py     lectura de CSV/XLSX y exportación
 app/main.py        API FastAPI (trabajos en segundo plano con progreso)
-app/static/        interfaz (HTML/CSS/JS sin dependencias externas)
+app/static/        interfaz (HTML/CSS/JS); static-backend.js es el backend en el navegador; vendor/ incluye SheetJS (Apache-2.0)
+.github/workflows/ despliegue en GitHub Pages
 data/              dataset de prueba y criterios de ejemplo
 tests/             pruebas (pytest)
 ```
